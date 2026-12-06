@@ -95,7 +95,9 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:
 .pre button[aria-pressed=true]{border-color:var(--ind);background:var(--soft)}
 .small{font-size:14px;color:var(--mute);margin:10px 0 0}
 .t3{display:grid;gap:8px}
-.t3 label{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center}
+.t3 label{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
+.t3 .x{width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:24px;line-height:1;border-radius:8px}
+.t3 .x:hover{color:var(--acc)}
 .t3 .chk{width:36px;height:36px;margin:auto}
 .t3 .chk svg{width:18px;height:18px}
 .urge{text-align:left}
@@ -141,8 +143,9 @@ textarea{min-height:84px;resize:vertical;margin-top:10px}
       </form>
     </section>
     <section class="panel">
-      <h2>Top three for today</h2><p class="sub">The three things that would make today a win. Write them before you start.</p>
+      <h2>Today's tasks</h2><p class="sub" id="t3sub">Put the ones that would make today a win at the top. Write them before you start.</p>
       <div class="t3" id="t3"></div>
+      <div class="row" style="margin-top:12px"><button class="ghost" id="t3Add" type="button">+ Add task</button></div>
     </section>
     <section class="panel">
       <h2>This week</h2><p class="sub" id="wsub"></p>
@@ -178,7 +181,7 @@ textarea{min-height:84px;resize:vertical;margin-top:10px}
     </section>
   </div>
 </div></main>
-<p class="foot">Points: 10 per habit, 1 per focus minute, 15 per urge resisted, 5 per top task, 10 per review.</p>
+<p class="foot">Points: 10 per habit, 1 per focus minute, 15 per urge resisted, 5 per task done, 10 per review.</p>
 <div class="toast" id="toast"><span id="toastT"></span><button id="undo">Undo</button></div>
 
 <script>
@@ -288,10 +291,16 @@ $('habits').addEventListener('click',e=>{const b=e.target.closest('button');if(!
     toast(`Removed “${h.name}”`,()=>{S.habits.splice(i,0,h)})}
   save();renderAll()});
 
-function renderTop3(){const L=get(tk());
+function renderTop3(){const L=get(tk()),n=L.top.filter(t=>t.t.trim()).length,dn=L.top.filter(t=>t.d&&t.t.trim()).length;
   $('t3').innerHTML=L.top.map((t,i)=>`<label class="${t.d?'done':''}"><button class="chk" type="button" data-i="${i}" aria-pressed="${t.d}" aria-label="Task ${i+1} done">${TICK}</button>
-    <input type="text" id="top${i}" data-i="${i}" value="${esc(t.t)}" placeholder="${['Most important task','Second','Third'][i]}" maxlength="80"></label>`).join('')}
-$('t3').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=day(tk()),t=L.top[b.dataset.i];if(!t.t.trim())return;t.d=!t.d;save();renderAll()});
+    <input type="text" id="top${i}" data-i="${i}" value="${esc(t.t)}" placeholder="${['Most important task','Second','Third'][i]||'Another task'}" maxlength="80">
+    <button class="x" type="button" data-x="${i}" aria-label="Remove task ${i+1}">&times;</button></label>`).join('');
+  $('t3sub').textContent=n?`${dn} of ${n} done. Put the ones that would make today a win at the top.`:'Put the ones that would make today a win at the top. Write them before you start.';
+  $('t3Add').disabled=L.top.length>=15}
+$('t3').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=day(tk());
+  if(b.dataset.x!==undefined){const i=+b.dataset.x,t=L.top.splice(i,1)[0];if(!L.top.length)L.top.push({t:'',d:false});if(t.t.trim())toast(`Removed “${t.t}”`,()=>{day(tk()).top.splice(i,0,t)});save();renderAll();return}
+  const t=L.top[b.dataset.i];if(!t.t.trim())return;t.d=!t.d;save();renderAll()});
+$('t3Add').addEventListener('click',()=>{const L=day(tk());if(L.top.length>=15)return;L.top.push({t:'',d:false});save();renderAll();const el=$('top'+(L.top.length-1));if(el)el.focus()});
 $('t3').addEventListener('input',e=>{if(e.target.dataset.i===undefined)return;day(tk()).top[e.target.dataset.i].t=e.target.value;save()});
 
 function renderWeek(){const now=new Date();let tot=0;

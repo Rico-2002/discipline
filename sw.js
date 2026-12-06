@@ -1,5 +1,5 @@
 // Offline cache for Discipline. Bump VERSION when you change any file.
-const VERSION = 'discipline-v1';
+const VERSION = 'discipline-v2';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
