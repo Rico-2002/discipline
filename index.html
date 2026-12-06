@@ -76,7 +76,9 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:
 .done .nm{text-decoration:line-through;text-decoration-color:var(--acc);text-decoration-thickness:2px}
 .habit .mt{font-size:14px;color:var(--mute)}
 .warn{display:inline-block;margin-top:3px;font-size:13px;font-weight:700;color:var(--acc)}
-.rest{opacity:.55}
+.rest{opacity:.72}
+.days.sm{margin-top:8px;gap:4px}
+.days.sm button{width:34px;height:34px;font-size:13px}
 .rest .chk{border-style:dashed}
 .st{font-weight:800;font-size:20px;white-space:nowrap;text-align:right}
 .st small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
@@ -268,13 +270,15 @@ const ro=new ResizeObserver(()=>renderHeat());ro.observe($('heat'));
 
 function renderHabits(){
   const now=new Date(),k=tk(),L=get(k),todays=S.habits.filter(h=>sched(h,now));
-  $('hsub').textContent=todays.length?`${todays.filter(h=>L.done.includes(h.id)).length} of ${todays.length} done. Tap the circle when it's done, not before.`:'Nothing scheduled today. Rest is part of the plan.';
+  const extra=S.habits.length-todays.length;
+  $('hsub').textContent=(todays.length?`${todays.filter(h=>L.done.includes(h.id)).length} of ${todays.length} due today done.`:'Nothing due today.')+(extra?` ${extra} more ${extra===1?'is':'are'} not due today; you can still tick ${extra===1?'it':'them'}.`:'')+(editing?' Tap the letters to change which days a habit is due.':'');
   const list=[...S.habits].sort((a,b)=>sched(b,now)-sched(a,now));
   $('habits').innerHTML=list.length?list.map(h=>{const on=sched(h,now),dn=L.done.includes(h.id),st=hStreak(h),ms=on&&!dn&&missedLast(h);
     const dys=h.days.length===7?'Every day':h.days.map(d=>DL[d]).join(' ');
+    const ed=editing?`<div class="days sm">${DN.map((n,i)=>`<button type="button" data-hd="${i}" aria-pressed="${h.days.includes(i)}" aria-label="${DL[i]}">${n}</button>`).join('')}</div>`:'';
     return `<div class="habit ${dn?'done':''} ${on?'':'rest'}" data-id="${h.id}">
-      <button class="chk" data-act="tog" ${on?'':'disabled'} aria-pressed="${dn}" aria-label="Mark ${esc(h.name)} done">${TICK}</button>
-      <div><div class="nm">${esc(h.name)}</div><div class="mt">${on?dys:'Rest day · '+dys}</div>${ms?'<span class="warn">Missed last time. Never miss twice.</span>':''}</div>
+      <button class="chk" data-act="tog" aria-pressed="${dn}" aria-label="Mark ${esc(h.name)} done">${TICK}</button>
+      <div><div class="nm">${esc(h.name)}</div><div class="mt">${on?dys:'Not due today · '+dys}</div>${ms?'<span class="warn">Missed last time. Never miss twice.</span>':''}${ed}</div>
       ${editing?`<button class="del" data-act="del">Remove</button>`:`<div class="st">${st}<small>${st===1?'day':'days'} streak</small></div>`}</div>`}).join('')
     :'<p class="sub">No habits yet. Tap Edit to add your first one. Start small: one habit you can do on your worst day.</p>';
   $('addForm').hidden=!editing;$('edit').textContent=editing?'Done':'Edit';
@@ -286,6 +290,7 @@ $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('hName')
   S.habits.push({id:uid(),name:n,days:newDays,from:tk()});$('hName').value='';save();renderAll()});
 $('edit').addEventListener('click',()=>{editing=!editing;renderHabits()});
 $('habits').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.habit').dataset.id;
+  if(b.dataset.hd!==undefined){const h=S.habits.find(x=>x.id===id),d=+b.dataset.hd;if(h.days.includes(d)){if(h.days.length===1)return;h.days=h.days.filter(x=>x!==d)}else h.days=[...h.days,d].sort()}
   if(b.dataset.act==='tog'){const L=day(tk());L.done=L.done.includes(id)?L.done.filter(x=>x!==id):[...L.done,id]}
   if(b.dataset.act==='del'){const i=S.habits.findIndex(h=>h.id===id),h=S.habits[i];S.habits.splice(i,1);
     toast(`Removed “${h.name}”`,()=>{S.habits.splice(i,0,h)})}
