@@ -24,6 +24,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1030);--ink:light-dark(#121633,#eef0ff);--ind:light-dark(#1f2c78,#18225f);--acc:light-dark(#f2431a,#ff6a42);--soft:light-dark(#eef0fb,#141b48);--line:light-dark(#d6daf0,#2b3470);--mute:light-dark(#545a82,#a9aed8);--card:light-dark(#ffffff,#10173f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 button,input,textarea{font:inherit;color:inherit}
@@ -77,6 +78,11 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:
 .habit .mt{font-size:14px;color:var(--mute)}
 .warn{display:inline-block;margin-top:3px;font-size:13px;font-weight:700;color:var(--acc)}
 .rest{opacity:.72}
+.dnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:6px;background:var(--soft);border-radius:10px}
+.dnav b{font-size:15px;text-align:center}
+.dnav button{background:var(--card)}
+.dnav button:disabled{opacity:.35;cursor:default}
+.dnav.past{outline:2px solid var(--acc)}
 .days.sm{margin-top:8px;gap:4px}
 .days.sm button{width:34px;height:34px;font-size:13px}
 .rest .chk{border-style:dashed}
@@ -136,7 +142,8 @@ textarea{min-height:84px;resize:vertical;margin-top:10px}
 <main class="band"><div class="wrap grid">
   <div class="col">
     <section class="panel">
-      <div class="ph"><div><h2>Today's habits</h2><p class="sub" id="hsub"></p></div><button class="ghost" id="edit">Edit</button></div>
+      <div class="ph"><div><h2 id="hTitle">Today's habits</h2><p class="sub" id="hsub"></p></div><button class="ghost" id="edit">Edit</button></div>
+      <div class="dnav" id="dnav"><button class="ghost" id="hPrev" type="button" aria-label="Previous day">&lsaquo; Earlier</button><b id="hDay">Today</b><button class="ghost" id="hNext" type="button" aria-label="Next day">Later &rsaquo;</button></div>
       <div id="habits"></div>
       <form class="add" id="addForm" hidden>
         <input type="text" id="hName" placeholder="New habit, e.g. Meditate 10 min" maxlength="60" aria-label="Habit name">
@@ -269,21 +276,25 @@ function renderHeat(){
 const ro=new ResizeObserver(()=>renderHeat());ro.observe($('heat'));
 
 function renderHabits(){
-  const now=new Date(),k=tk(),L=get(k),todays=S.habits.filter(h=>sched(h,now));
+  const now=shift(new Date(),hOff),k=key(now),L=get(k),todays=S.habits.filter(h=>sched(h,now)),wd=hOff?'that day':'today';
   const extra=S.habits.length-todays.length;
-  $('hsub').textContent=(todays.length?`${todays.filter(h=>L.done.includes(h.id)).length} of ${todays.length} due today done.`:'Nothing due today.')+(extra?` ${extra} more ${extra===1?'is':'are'} not due today; you can still tick ${extra===1?'it':'them'}.`:'')+(editing?' Tap the letters to change which days a habit is due.':'');
+  $('hDay').textContent=hOff===0?'Today':hOff===-1?'Yesterday':now.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
+  $('hPrev').disabled=hOff<=-6;$('hNext').disabled=hOff>=0;$('dnav').classList.toggle('past',hOff<0);$('hTitle').textContent=hOff?'Catch up on habits':"Today's habits";
+  $('hsub').textContent=(hOff?'Forgot to tick something? Tick it here and your streak counts it. ':'')+(todays.length?`${todays.filter(h=>L.done.includes(h.id)).length} of ${todays.length} due ${wd} done.`:`Nothing due ${wd}.`)+(extra?` ${extra} more ${extra===1?'is':'are'} not due ${wd}; you can still tick ${extra===1?'it':'them'}.`:'')+(editing?' Tap the letters to change which days a habit is due.':'');
   const list=[...S.habits].sort((a,b)=>sched(b,now)-sched(a,now));
-  $('habits').innerHTML=list.length?list.map(h=>{const on=sched(h,now),dn=L.done.includes(h.id),st=hStreak(h),ms=on&&!dn&&missedLast(h);
+  $('habits').innerHTML=list.length?list.map(h=>{const on=sched(h,now),dn=L.done.includes(h.id),st=hStreak(h),ms=!hOff&&on&&!dn&&missedLast(h);
     const dys=h.days.length===7?'Every day':h.days.map(d=>DL[d]).join(' ');
     const ed=editing?`<div class="days sm">${DN.map((n,i)=>`<button type="button" data-hd="${i}" aria-pressed="${h.days.includes(i)}" aria-label="${DL[i]}">${n}</button>`).join('')}</div>`:'';
     return `<div class="habit ${dn?'done':''} ${on?'':'rest'}" data-id="${h.id}">
       <button class="chk" data-act="tog" aria-pressed="${dn}" aria-label="Mark ${esc(h.name)} done">${TICK}</button>
-      <div><div class="nm">${esc(h.name)}</div><div class="mt">${on?dys:'Not due today · '+dys}</div>${ms?'<span class="warn">Missed last time. Never miss twice.</span>':''}${ed}</div>
+      <div><div class="nm">${esc(h.name)}</div><div class="mt">${on?dys:'Not due '+wd+' · '+dys}</div>${ms?'<span class="warn">Missed last time. Never miss twice.</span>':''}${ed}</div>
       ${editing?`<button class="del" data-act="del">Remove</button>`:`<div class="st">${st}<small>${st===1?'day':'days'} streak</small></div>`}</div>`}).join('')
     :'<p class="sub">No habits yet. Tap Edit to add your first one. Start small: one habit you can do on your worst day.</p>';
   $('addForm').hidden=!editing;$('edit').textContent=editing?'Done':'Edit';
 }
-let newDays=[0,1,2,3,4,5,6];
+let newDays=[0,1,2,3,4,5,6],hOff=0;
+$('hPrev').addEventListener('click',()=>{if(hOff>-6){hOff--;renderHabits()}});
+$('hNext').addEventListener('click',()=>{if(hOff<0){hOff++;renderHabits()}});
 function renderDays(){$('hDays').innerHTML=DN.map((n,i)=>`<button type="button" data-d="${i}" aria-pressed="${newDays.includes(i)}" aria-label="${DL[i]}">${n}</button>`).join('')}
 $('hDays').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=+b.dataset.d;newDays=newDays.includes(d)?newDays.filter(x=>x!==d):[...newDays,d].sort();renderDays()});
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('hName').value.trim();if(!n||!newDays.length)return;
@@ -291,7 +302,7 @@ $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('hName')
 $('edit').addEventListener('click',()=>{editing=!editing;renderHabits()});
 $('habits').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.habit').dataset.id;
   if(b.dataset.hd!==undefined){const h=S.habits.find(x=>x.id===id),d=+b.dataset.hd;if(h.days.includes(d)){if(h.days.length===1)return;h.days=h.days.filter(x=>x!==d)}else h.days=[...h.days,d].sort()}
-  if(b.dataset.act==='tog'){const L=day(tk());L.done=L.done.includes(id)?L.done.filter(x=>x!==id):[...L.done,id]}
+  if(b.dataset.act==='tog'){const k=key(shift(new Date(),hOff)),L=day(k),h=S.habits.find(x=>x.id===id);if(h&&k<h.from)h.from=k;L.done=L.done.includes(id)?L.done.filter(x=>x!==id):[...L.done,id]}
   if(b.dataset.act==='del'){const i=S.habits.findIndex(h=>h.id===id),h=S.habits[i];S.habits.splice(i,1);
     toast(`Removed “${h.name}”`,()=>{S.habits.splice(i,0,h)})}
   save();renderAll()});
